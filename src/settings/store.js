@@ -1,6 +1,40 @@
 import { defaultSettings, MODULE_NAME } from '../config.js';
 
 export function createSettingsStore(getContext = () => SillyTavern.getContext()) {
+    function migrateCharacterEntries(context, stored) {
+        if (stored.entriesStorageVersion >= 1 || !context.characters?.length) return;
+
+        const entriesByCharacter = stored.entriesByCharacter ?? {};
+        const entriesByAvatar = stored.entriesByAvatar ?? {};
+        const activeAvatar = context.characters[context.characterId]?.avatar;
+
+        context.characters.forEach((character, characterId) => {
+            const avatar = character?.avatar;
+            if (typeof avatar !== 'string' || !avatar) return;
+
+            const avatarKey = `avatar:${avatar}`;
+            if (Array.isArray(entriesByAvatar[avatarKey])) return;
+
+            const indexedEntries = entriesByCharacter[String(characterId)];
+            const cardEntries = character.data?.extensions?.[MODULE_NAME]?.entries;
+            const entries = Array.isArray(indexedEntries)
+                ? indexedEntries
+                : Array.isArray(cardEntries)
+                    ? cardEntries
+                    : avatar === activeAvatar && !stored.entriesMigrated
+                        ? stored.entries
+                        : [];
+            entriesByAvatar[avatarKey] = structuredClone(Array.isArray(entries) ? entries : []);
+        });
+
+        stored.entriesByCharacter = entriesByCharacter;
+        stored.entriesByAvatar = entriesByAvatar;
+        stored.entries = [];
+        stored.entriesMigrated = true;
+        stored.entriesStorageVersion = 1;
+        context.saveSettingsDebounced();
+    }
+
     function getSettings() {
         const context = getContext();
         const { extensionSettings } = context;
@@ -13,29 +47,26 @@ export function createSettingsStore(getContext = () => SillyTavern.getContext())
                 stored[key] = structuredClone(defaultSettings[key]);
             }
         }
+        migrateCharacterEntries(context, stored);
+
         const characterId = context.characterId;
         if (characterId === undefined || characterId === null) return stored;
 
-        const entryStoreKey = String(characterId);
-        if (!Array.isArray(stored.entriesByCharacter[entryStoreKey])) {
-            const legacyEntries = context.characters?.[characterId]?.data?.extensions?.[MODULE_NAME]?.entries;
-            stored.entriesByCharacter[entryStoreKey] = structuredClone(
-                Array.isArray(legacyEntries)
-                    ? legacyEntries
-                    : (!stored.entriesMigrated ? stored.entries ?? [] : []),
-            );
-            stored.entriesMigrated = true;
-            stored.entries = [];
+        const avatar = context.characters?.[characterId]?.avatar;
+        if (typeof avatar !== 'string' || !avatar) return stored;
+        const entryStoreKey = `avatar:${avatar}`;
+        if (!Array.isArray(stored.entriesByAvatar[entryStoreKey])) {
+            stored.entriesByAvatar[entryStoreKey] = [];
             context.saveSettingsDebounced();
         }
 
         return new Proxy(stored, {
             get(target, property) {
-                return property === 'entries' ? target.entriesByCharacter[entryStoreKey] : target[property];
+                return property === 'entries' ? target.entriesByAvatar[entryStoreKey] : target[property];
             },
             set(target, property, value) {
                 if (property === 'entries') {
-                    target.entriesByCharacter[entryStoreKey] = value;
+                    target.entriesByAvatar[entryStoreKey] = value;
                 } else {
                     target[property] = value;
                 }

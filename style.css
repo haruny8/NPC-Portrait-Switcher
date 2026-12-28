@@ -65,24 +65,10 @@
 .npc-ps-row { margin: 6px 0; }
 .npc-ps-label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 
-/* ── Portrait panel — exact mirror of .zoomed_avatar on the RIGHT ──
-   Native ST left panel uses:
-     --maxWidth: calc(90vh * 0.666)          — max portrait width
-     --leftGapWidth: calc((100vw - var(--sheldWidth)) / 2)  — size of the side gap
-     --leftPosition: max(0px, calc((leftGap - maxWidth) / 2)) — centres in the gap
-   We use the same math but on the right.
-   We also set an explicit width = the gap so the image fills it (matching native behaviour).
-*/
+/* ── Portrait panel sizing — mirrors the native .zoomed_avatar limits ── */
 
 #npc-ps-portrait-panel {
-    /* --sheldWidth can be unset on narrow/mobile layouts. Without a fallback,
-       this whole calc() becomes invalid and `width` silently falls back to
-       its initial value (auto) — which is why the portrait used to expand
-       to fill the entire screen on mobile. The , 100vw fallback keeps the
-       gap at a sane 0 instead of blowing up. */
-    --maxWidth: calc(90vh * 0.666);
-    --rightGapWidth: calc((100vw - var(--sheldWidth, 100vw)) / 2);
-    --rightPosition: max(0px, calc((var(--rightGapWidth) - var(--maxWidth)) / 2));
+    --maxWidth: var(--npc-ps-available-width, calc(100dvw - 16px));
 
     /* Outer root is always rendered now — it just holds the tray and the
        modal, neither of which take up space unless they have content /
@@ -91,17 +77,14 @@
     padding: 0;
     border: 0;
     background-color: transparent;
-    position: absolute;
-    right: calc(var(--rightPosition) + 5px);
+    position: fixed;
+    right: auto;
     left: auto;
-    bottom: 6px;
+    bottom: auto;
 
-    /* Ceiling stays exactly as before (gap-based, capped by the native
-       portrait max-width) — but width itself is now shrink-to-fit, so the
-       box only grows as wide as it needs to for however many tray icons
-       (or the open portrait) are actually inside it. */
+    /* Fit within the measured right-side space; trays remain shrink-to-fit. */
     width: fit-content;
-    max-width: min(calc(var(--rightGapWidth) - 6px), var(--maxWidth));
+    max-width: min(calc(100dvw - 16px), var(--maxWidth));
 
     height: auto;
     max-height: 90vh;
@@ -117,11 +100,12 @@
 /* ── Modal wrapper — the actual "big picture", shown only when opened ── */
 #npc-ps-modal {
     position: relative;
+    box-sizing: border-box;
     display: none;
+    max-width: 100%;
     opacity: 0;
     transition: opacity 0.3s ease;
     padding: 8px;
-    box-sizing: border-box;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 16px;
     background: rgba(20, 17, 28, 0.94);
@@ -200,6 +184,25 @@
     opacity: 1;
 }
 
+@media (min-width: 769px) {
+    #npc-ps-portrait-panel,
+    #npc-ps-portrait-container,
+    #npc-ps-portrait-img {
+        transition: none !important;
+        animation: none !important;
+    }
+
+    #npc-ps-modal {
+        width: min(var(--maxWidth), calc(90dvh * 0.666));
+        max-width: 100%;
+    }
+
+    #npc-ps-portrait-container {
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
 /* Control bar with close button — mirrors .panelControlBar on .zoomed_avatar */
 #npc-ps-modal .panelControlBar {
     position: absolute;
@@ -247,13 +250,18 @@
     max-height: 90vh;
     max-width: 90dvh;
     overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     touch-action: none;
 }
 
 /* Image — mirrors .zoomed_avatar img exactly */
 #npc-ps-portrait-img {
-    height: unset !important;
-    width: 100%;
+    width: auto;
+    height: auto !important;
+    max-width: 100%;
+    max-height: 90vh;
     object-fit: contain !important;
     border-radius: 10px;
     display: block;
@@ -571,11 +579,9 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 5px 12px 5px 5px;
-    /* No explicit width — the tray shrinks to fit however many icons are
-       actually in it. The panel above is shrink-to-fit too, so the whole
-       box (tray, and modal when open) grows and shrinks with content,
-       right up to the existing max-width/max-height ceiling. */
+     width: max-content;
     max-width: 100%;
+     margin-inline: auto;
     box-sizing: border-box;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 999px;

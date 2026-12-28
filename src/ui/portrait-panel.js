@@ -11,8 +11,33 @@ function getPortraitImages(getSettings, entryIdx) {
 }
 
 export function createPortraitPanel({ getSettings, state, splitKeywords, onSelectNPC = () => {} }) {
+    let pendingOpenId = 0;
+
     function isMobileView() {
         return window.matchMedia('(max-width: 768px)').matches;
+    }
+
+    function positionDesktopPanel(panel) {
+        if (isMobileView()) {
+            panel.style.position = 'static';
+            return;
+        }
+
+        panel.style.position = 'fixed';
+        const viewport = window.visualViewport;
+        const viewportLeft = viewport?.offsetLeft ?? 0;
+        const viewportRight = viewportLeft + (viewport?.width ?? window.innerWidth);
+        const chatRight = document.getElementById('sheld')?.getBoundingClientRect().right;
+        const rightGap = Number.isFinite(chatRight) ? viewportRight - chatRight : 0;
+        const availableWidth = rightGap >= 120 ? rightGap - 16 : viewportRight - viewportLeft - 16;
+        panel.style.setProperty('--npc-ps-available-width', `${Math.max(1, availableWidth)}px`);
+
+        const left = viewportRight - panel.offsetWidth - 5;
+        const top = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - panel.offsetHeight - 6;
+        panel.style.left = `${Math.max(viewportLeft, left)}px`;
+        panel.style.top = `${Math.max(viewport?.offsetTop ?? 0, top)}px`;
+        panel.style.right = 'auto';
+        panel.style.bottom = 'auto';
     }
 
     function openPortraitModal() {
@@ -22,6 +47,7 @@ export function createPortraitPanel({ getSettings, state, splitKeywords, onSelec
     }
 
     function closePortraitModal() {
+        pendingOpenId += 1;
         document.getElementById('npc-ps-modal')?.classList.remove('visible');
         document.getElementById('npc-ps-backdrop')?.classList.remove('visible');
     }
@@ -57,7 +83,6 @@ export function createPortraitPanel({ getSettings, state, splitKeywords, onSelec
 
         const container = document.createElement('div');
         container.id = 'npc-ps-portrait-container';
-        container.className = 'zoomed_avatar_container';
         const img = document.createElement('img');
         img.id = 'npc-ps-portrait-img';
         container.appendChild(img);
@@ -209,6 +234,13 @@ export function createPortraitPanel({ getSettings, state, splitKeywords, onSelec
         panel.appendChild(modal);
         document.body.appendChild(panel);
 
+        const reposition = () => positionDesktopPanel(panel);
+        window.addEventListener('resize', reposition);
+        window.visualViewport?.addEventListener('resize', reposition);
+        window.visualViewport?.addEventListener('scroll', reposition);
+        new ResizeObserver(reposition).observe(panel);
+        reposition();
+
         if (!document.getElementById('npc-ps-backdrop')) {
             const backdrop = document.createElement('div');
             backdrop.id = 'npc-ps-backdrop';
@@ -326,6 +358,7 @@ export function createPortraitPanel({ getSettings, state, splitKeywords, onSelec
         const npcState = state.sceneNPCs.get(entryIdx);
         if (!npcState) return;
 
+        const openId = ++pendingOpenId;
         state.activeEntryIdx = entryIdx;
         ensurePanel();
 
@@ -339,7 +372,17 @@ export function createPortraitPanel({ getSettings, state, splitKeywords, onSelec
             document.getElementById('npc-ps-portrait-container')?.npcPsResetImageView?.();
         }
 
-        if (open) openPortraitModal();
+        if (open && img) {
+            const revealPortrait = () => {
+                if (openId !== pendingOpenId || state.activeEntryIdx !== entryIdx) return;
+                openPortraitModal();
+            };
+            if (typeof img.decode === 'function') {
+                img.decode().catch(() => {}).then(revealPortrait);
+            } else {
+                revealPortrait();
+            }
+        }
         updateNavLabel();
     }
 

@@ -1,4 +1,4 @@
-export function createSettingsPanel({ getSettings, saveSettings, cropImage, readFileAsDataUrl, compressImage, scanCurrentChat, clearAllPortraits, onEntriesReordered = () => {} }) {
+export function createSettingsPanel({ getSettings, saveSettings, cropImage, readFileAsDataUrl, compressImage, storePortrait, scanCurrentChat, clearAllPortraits, onEntriesReordered = () => {} }) {
     let reorderMode = false;
     let activeDrag = null;
 
@@ -100,10 +100,11 @@ export function createSettingsPanel({ getSettings, saveSettings, cropImage, read
         row.querySelector('input[type="file"]').addEventListener('change', async event => {
             const file = event.target.files[0];
             if (!file) return;
+            const expression = settings.entries[entryIdx].expressions[exprIdx];
             const dataUrl = await readFileAsDataUrl(file);
             const cropped = await cropImage(dataUrl);
             if (!cropped) return;
-            settings.entries[entryIdx].expressions[exprIdx].imageData = await compressImage(cropped);
+            expression.imageData = await storePortrait(await compressImage(cropped));
             saveSettings();
             renderEntries();
         });
@@ -190,7 +191,7 @@ export function createSettingsPanel({ getSettings, saveSettings, cropImage, read
                 const dataUrl = await readFileAsDataUrl(file);
                 const cropped = await cropImage(dataUrl);
                 if (!cropped) return;
-                settings.entries[idx].imageData = await compressImage(cropped);
+                entry.imageData = await storePortrait(await compressImage(cropped));
                 saveSettings();
                 renderEntries();
             });

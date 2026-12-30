@@ -68,7 +68,7 @@
 /* ── Portrait panel sizing — mirrors the native .zoomed_avatar limits ── */
 
 #npc-ps-portrait-panel {
-    --maxWidth: var(--npc-ps-available-width, calc(100dvw - 16px));
+     --maxWidth: var(--npc-ps-available-width, calc(100dvw - 16px));
 
     /* Outer root is always rendered now — it just holds the tray and the
        modal, neither of which take up space unless they have content /
@@ -77,14 +77,14 @@
     padding: 0;
     border: 0;
     background-color: transparent;
-    position: fixed;
-    right: auto;
+     position: fixed;
+     right: auto;
     left: auto;
-    bottom: auto;
+     bottom: auto;
 
-    /* Fit within the measured right-side space; trays remain shrink-to-fit. */
+     /* Fit within the measured right-side space; trays remain shrink-to-fit. */
     width: fit-content;
-    max-width: min(calc(100dvw - 16px), var(--maxWidth));
+     max-width: min(calc(100dvw - 16px), var(--maxWidth));
 
     height: auto;
     max-height: 90vh;

@@ -1,5 +1,15 @@
 import { defaultSettings, MODULE_NAME } from '../config.js';
 
+function indexEntryLists(lists) {
+    const index = new Map();
+    for (const [key, entries] of Object.entries(lists)) {
+        if (!Array.isArray(entries) || !entries.length) continue;
+        const contents = JSON.stringify(entries);
+        index.set(contents, index.has(contents) ? null : key);
+    }
+    return index;
+}
+
 export function createSettingsStore(getContext = () => SillyTavern.getContext()) {
     function migrateCharacterEntries(context, stored) {
         if (stored.entriesStorageVersion >= 1 || !context.characters?.length) return;
@@ -31,7 +41,23 @@ export function createSettingsStore(getContext = () => SillyTavern.getContext())
         stored.entriesByAvatar = entriesByAvatar;
         stored.entries = [];
         stored.entriesMigrated = true;
-        stored.entriesStorageVersion = 1;
+        stored.entriesStorageVersion = 2;
+        context.saveSettingsDebounced();
+    }
+
+    function pruneDuplicateEntries(context, stored) {
+        if (stored.entriesStorageVersion !== 1 || !context.characters?.length) return;
+
+        const activeKeys = new Set(context.characters.filter(character => character?.avatar).map(character => `avatar:${character.avatar}`));
+        if (!activeKeys.size) return;
+        const legacyLists = indexEntryLists(stored.entriesByCharacter ?? {});
+        const avatarLists = indexEntryLists(stored.entriesByAvatar ?? {});
+        for (const [contents, legacyKey] of legacyLists) {
+            if (legacyKey !== null && activeKeys.has(avatarLists.get(contents))) {
+                delete stored.entriesByCharacter[legacyKey];
+            }
+        }
+        stored.entriesStorageVersion = 2;
         context.saveSettingsDebounced();
     }
 
@@ -48,6 +74,7 @@ export function createSettingsStore(getContext = () => SillyTavern.getContext())
             }
         }
         migrateCharacterEntries(context, stored);
+        pruneDuplicateEntries(context, stored);
 
         const characterId = context.characterId;
         if (characterId === undefined || characterId === null) return stored;

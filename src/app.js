@@ -1,4 +1,5 @@
 import { cropImage, compressImage, readFileAsDataUrl } from './media/images.js';
+import { createPortraitFileStore } from './media/portrait-files.js';
 import { splitKeywords } from './matching/keywords.js';
 import { createSettingsStore } from './settings/store.js';
 import { clearScene, createSceneState, reorderSceneNPCs } from './scene/state.js';
@@ -116,6 +117,7 @@ export function start(getContext = () => SillyTavern.getContext()) {
         cropImage,
         readFileAsDataUrl,
         compressImage,
+        storePortrait: createPortraitFileStore(getContext),
         scanCurrentChat,
         clearAllPortraits,
         onEntriesReordered: handleEntriesReordered,

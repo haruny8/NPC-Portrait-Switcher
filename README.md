@@ -56,7 +56,7 @@ On desktop, automatic scans update the active NPC and its tray highlight without
 
 ## Tips and notes
 
-- Upload reasonably sized images. Portraits are stored as base64 data in SillyTavern's extension settings, so very large images can make the settings file unnecessarily large.
+- New portraits use SillyTavern's user image storage when available. Older inline portraits and uploads that could not be verified still display from settings. Back up both your settings and the `user/images/NPC-Portrait-Switcher` folder to keep file-backed portraits.
 - Default portraits and expression images are cropped to a 2:3 ratio during upload.
 - Expression order matters: if several expression keywords match, the first configured expression wins.
 - The extension is designed around SillyTavern's current UI and may conflict with other extensions that position elements on the right side of the chat.
